@@ -1573,7 +1573,7 @@
 }
 
 /* Keep the primary enquiry visible on compact phones without changing desktop. */
-@media (max-width: 359px) and (max-height: 620px) {
+@media (max-width: 359px) {
   .basin-hero {
     grid-template-rows: 124px auto;
   }

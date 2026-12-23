@@ -12258,8 +12258,8 @@ html.js-reveal .projects-hero__copy[data-reveal] > .projects-hero__meta { transi
   }
 
   .hero {
+    /* The small viewport remains stable as mobile browser chrome collapses. */
     min-height: 100svh;
-    min-height: 100dvh;
     padding:
       calc(76px + env(safe-area-inset-top))
       0
@@ -12269,11 +12269,12 @@ html.js-reveal .projects-hero__copy[data-reveal] > .projects-hero__meta { transi
   }
 
   .hero__parallax-bg {
-    inset: -2px 0;
+    /* Fixed overscan lets the image translate without changing its crop/scale. */
+    inset: -22px 0 0;
     background-color: #e9e2d7;
     background-position: 54% center;
-    transform: none !important;
-    will-change: auto;
+    transform: translate3d(0, var(--hero-mobile-parallax-y, 0px), 0) !important;
+    will-change: transform;
   }
 
   [data-parallax-bg] {
@@ -12393,7 +12394,7 @@ html.js-reveal .projects-hero__copy[data-reveal] > .projects-hero__meta { transi
   }
 }
 
-@media (max-width: 390px) and (max-height: 720px) {
+@media (max-width: 390px) {
   .hero {
     padding-top: calc(72px + env(safe-area-inset-top));
     padding-bottom: calc(14px + env(safe-area-inset-bottom));
@@ -12431,6 +12432,13 @@ html.js-reveal .projects-hero__copy[data-reveal] > .projects-hero__meta { transi
     padding-top: 14px;
   }
 
+}
+
+@media (max-width: 767px) and (prefers-reduced-motion: reduce) {
+  .hero__parallax-bg {
+    transform: none !important;
+    will-change: auto;
+  }
 }
 
 @keyframes mobileScrollPulse {
@@ -20505,7 +20513,6 @@ html.js-reveal.reveal-failsafe .large-format-page [data-reveal="image-right"].la
   .sink-hero.sink-hero--cinematic {
     min-height: 100vh;
     min-height: 100svh;
-    min-height: 100dvh;
     align-items: flex-start;
     padding: 132px 0 230px;
   }

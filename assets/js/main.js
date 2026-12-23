@@ -786,6 +786,31 @@
     });
   }
 
+  // Mobile homepage: ease a small translation only. Never resize the hero
+  // or scale the background as the browser address bar collapses.
+  const mobileHeroBackground = document.querySelector('.hero__parallax-bg');
+  const mobileHeroSection = mobileHeroBackground?.closest('.hero');
+  if (mobileHeroBackground && mobileHeroSection && mobileHero.matches) {
+    let parallaxFrame = 0;
+    let offset = 0;
+    const animateMobileHero = () => {
+      const enabled = mobileHero.matches && !reducedMotion.matches;
+      const progress = Math.max(0, Math.min(1, window.scrollY / Math.max(1, mobileHeroSection.offsetHeight)));
+      const desired = enabled ? progress * 18 : 0;
+      offset = enabled ? offset + (desired - offset) * 0.2 : 0;
+      if (Math.abs(desired - offset) < 0.05) offset = desired;
+      mobileHeroBackground.style.setProperty('--hero-mobile-parallax-y', offset.toFixed(2) + 'px');
+      parallaxFrame = offset === desired ? 0 : window.requestAnimationFrame(animateMobileHero);
+    };
+    const queueMobileHero = () => {
+      if (!parallaxFrame) parallaxFrame = window.requestAnimationFrame(animateMobileHero);
+    };
+    window.addEventListener('scroll', queueMobileHero, { passive: true });
+    window.addEventListener('resize', queueMobileHero, { passive: true });
+    reducedMotion.addEventListener?.('change', queueMobileHero);
+    queueMobileHero();
+  }
+
   /* ──────────────────────────────────────────────
      6. Year in footer (defensive)
   ─────────────────────────────────────────────── */
