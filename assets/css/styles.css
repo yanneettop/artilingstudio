@@ -12005,52 +12005,6 @@ html.js-reveal .projects-hero__copy[data-reveal] > .projects-hero__meta { transi
   }
 }
 
-@media (max-width: 767px) {
-  .hero__copy .eyebrow,
-  .hero__copy .display,
-  .hero__copy .lede,
-  .hero__copy .hero__actions,
-  .hero__copy .hero__meta {
-    opacity: 0;
-    transform: translate3d(0, 18px, 0);
-  }
-
-  .hero__copy.is-inview .eyebrow,
-  .hero__copy.is-inview .display,
-  .hero__copy.is-inview .lede,
-  .hero__copy.is-inview .hero__actions,
-  .hero__copy.is-inview .hero__meta {
-    animation: hero-mobile-text-reveal 860ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
-  }
-
-  .hero__copy.is-inview .display {
-    animation-delay: 120ms;
-  }
-
-  .hero__copy.is-inview .lede {
-    animation-delay: 260ms;
-  }
-
-  .hero__copy.is-inview .hero__actions {
-    animation-delay: 390ms;
-  }
-
-  .hero__copy.is-inview .hero__meta {
-    animation-delay: 500ms;
-  }
-}
-
-@keyframes hero-mobile-text-reveal {
-  from {
-    opacity: 0;
-    transform: translate3d(0, 14px, 0);
-  }
-  to {
-    opacity: 1;
-    transform: translate3d(0, 0, 0);
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
   .cookie-consent {
     transition: opacity 180ms ease;
@@ -20880,5 +20834,28 @@ html.js-reveal.reveal-failsafe .large-format-page [data-reveal="image-right"].la
   .home-selected-projects__intro h2,
   .home-material-library__heading h2 {
     font-size: clamp(42px, 3.8vw, 58px);
+  }
+}
+
+/* Mobile heroes paint immediately. Preloaded media and eager images do the
+   loading; only below-the-fold sections retain their scroll reveal. */
+@media (max-width: 767px) {
+  :is(.hero, .sink-hero, .basin-hero, .service-hero, .large-format-hero,
+      .projects-hero, .project-hero, .contact-hero, .quote-hero,
+      .services-page__hero, .style-library-hero)[data-reveal],
+  :is(.hero, .sink-hero, .basin-hero, .service-hero, .large-format-hero,
+      .projects-hero, .project-hero, .contact-hero, .quote-hero,
+      .services-page__hero, .style-library-hero) [data-reveal],
+  :is(.hero, .sink-hero, .basin-hero, .service-hero, .large-format-hero,
+      .projects-hero, .project-hero, .contact-hero, .quote-hero,
+      .services-page__hero, .style-library-hero) [data-reveal="copy"] > *,
+  .projects-hero__copy[data-reveal] > *,
+  .hero [data-reveal] .hero__image img {
+    opacity: 1 !important;
+    transform: none !important;
+    clip-path: none !important;
+    filter: none !important;
+    animation: none !important;
+    transition: none !important;
   }
 }
