@@ -20867,3 +20867,62 @@ html.js-reveal.reveal-failsafe .large-format-page [data-reveal="image-right"].la
     transition: none !important;
   }
 }
+
+/* Homepage mobile trust strip: compact, aligned credentials, no desktop layout change. */
+.trust--home .trust__mobile,
+.sinks__guarantee {
+  display: none;
+}
+
+@media (max-width: 767px) {
+  .trust--home { padding: 19px 0 16px; }
+  .trust--home > .trust__grid--simple { display: none; }
+  .trust--home > .trust__mobile { display: block; }
+  .trust--home .trust__mobile-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    align-items: stretch;
+    gap: 0;
+  }
+  .trust--home .trust__mobile-grid .trust__item--stat {
+    min-width: 0;
+    padding: 0 5px;
+    gap: 7px;
+    text-align: center;
+  }
+  .trust--home .trust__mobile-grid .trust__item + .trust__item {
+    border-left: 1px solid rgba(15, 15, 16, 0.15);
+  }
+  .trust--home .trust__mobile-grid .trust__stat-number {
+    font-size: clamp(29px, 8vw, 35px);
+    font-variant-numeric: lining-nums tabular-nums;
+    line-height: 1;
+  }
+  .trust--home .trust__mobile-grid .trust__stat-label {
+    font-size: 11px;
+    letter-spacing: 0.015em;
+    text-transform: none;
+    color: #504a42;
+    line-height: 1.32;
+  }
+  .trust--home .trust__mobile-service {
+    margin: 14px 0 0;
+    text-align: center;
+    font-size: 11px;
+    line-height: 1.4;
+    letter-spacing: 0.035em;
+    color: #504a42;
+  }
+  .hero .hero__support { color: #575047; }
+  #sinks { padding-top: 40px; }
+  #sinks .section-rule { color: #655e55; margin-bottom: 24px; }
+  #sinks .section-rule span { opacity: 1; }
+  #sinks .sinks__desktop-eyebrow { display: none; }
+  #sinks .sinks__guarantee {
+    display: block;
+    margin: 12px 0 0;
+    font-size: 13px;
+    line-height: 1.5;
+    color: #575047;
+  }
+}
