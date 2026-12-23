@@ -12258,8 +12258,9 @@ html.js-reveal .projects-hero__copy[data-reveal] > .projects-hero__meta { transi
   }
 
   .hero {
-    /* The small viewport remains stable as mobile browser chrome collapses. */
+    /* Freeze the first viewport even on iOS browsers with dynamic svh. */
     min-height: 100svh;
+    min-height: var(--home-hero-stable-height, 100svh);
     padding:
       calc(76px + env(safe-area-inset-top))
       0
@@ -12308,7 +12309,7 @@ html.js-reveal .projects-hero__copy[data-reveal] > .projects-hero__meta { transi
 
   .hero__copy {
     max-width: 100%;
-    min-height: calc(100svh - 76px - 18px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+    min-height: calc(var(--home-hero-stable-height, 100svh) - 76px - 18px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
     display: flex;
     flex-direction: column;
   }

@@ -3,6 +3,30 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <script>
+      // Keep the initial mobile hero height when WebKit browser controls hide/show.
+      // Width/orientation changes get a fresh measurement; vertical scroll does not.
+      (() => {
+        const root = document.documentElement;
+        const mobile = window.matchMedia('(max-width: 767px)');
+        let width = window.innerWidth;
+        const lock = () => {
+          if (!mobile.matches) {
+            root.style.removeProperty('--home-hero-stable-height');
+            return;
+          }
+          const visible = window.visualViewport;
+          const height = Math.round(visible && visible.scale === 1 ? Math.min(visible.height, window.innerHeight) : window.innerHeight);
+          if (height > 0) root.style.setProperty('--home-hero-stable-height', height + 'px');
+        };
+        lock();
+        window.addEventListener('resize', () => {
+          if (window.innerWidth === width) return;
+          width = window.innerWidth;
+          lock();
+        }, { passive: true });
+      })();
+    </script>
     <meta name="ahrefs-site-verification" content="7b12bc568fedbc9fdaae51f82ec993238deb7c0d0604b76a7554262668759c78">
     <link rel="icon" href="/favicon.ico" sizes="any">
     <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png">
