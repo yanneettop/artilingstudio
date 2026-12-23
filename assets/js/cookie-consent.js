@@ -10,6 +10,7 @@
     analytics: false,
     marketing: false,
     decided: false,
+    attributionNotice: false,
   };
 
   window.dataLayer = window.dataLayer || [];
@@ -27,6 +28,7 @@
     analytics: !!value?.analytics,
     marketing: !!value?.marketing,
     decided: !!value?.decided,
+    attributionNotice: value?.attributionNotice === true,
   });
 
   const readConsent = () => {
@@ -39,7 +41,7 @@
   };
 
   const writeConsent = (consent) => {
-    const next = cleanConsent({ ...consent, decided: true });
+    const next = cleanConsent({ ...consent, decided: true, attributionNotice: true });
     try {
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
     } catch (error) {
@@ -112,6 +114,7 @@
     const previousConsent = currentConsent;
     currentConsent = writeConsent(consent);
     updateGoogleConsent(currentConsent);
+    document.dispatchEvent(new Event('artiling:consent-change'));
     if (stopLoadedAnalytics(previousConsent, currentConsent)) return;
     loadAnalytics(currentConsent);
     closePanel();
@@ -149,7 +152,7 @@
       <div class="cookie-consent__panel">
         <div class="cookie-consent__copy">
           <h2>Cookie preferences</h2>
-          <p>${isPreferences ? 'Choose which optional cookies Artiling Studio can use for analytics, enquiry measurement and future marketing.' : 'Essential cookies keep the site working. Optional analytics and marketing help us measure enquiries.'}</p>
+          <p>${isPreferences ? 'Choose optional analytics and marketing. Analytics also lets us include the referring channel and landing page in your enquiry email.' : 'Essential cookies keep the site working. Optional analytics adds the referring channel and landing page to enquiry emails. Marketing is optional.'} <a href="/privacy-policy/">Privacy policy</a>.</p>
         </div>
 
         <div class="cookie-consent__prefs" ${isPreferences ? '' : 'hidden'}>
@@ -166,7 +169,7 @@
           <label class="cookie-consent__row">
             <span>
               <strong>Analytics cookies</strong>
-              <small>Help us understand site usage and measure enquiries.</small>
+              <small>Measure site usage and include the referring channel and landing page in enquiry emails.</small>
             </span>
             <span class="cookie-consent__toggle">
               <input type="checkbox" data-cookie-analytics ${currentConsent.analytics ? 'checked' : ''} />
@@ -218,6 +221,11 @@
   window.ArtilingConsent = {
     getConsent: () => ({ ...currentConsent }),
     hasAnalyticsConsent: () => !!currentConsent.analytics,
+    hasLeadAttributionConsent: () => {
+      // Prior choices did not explicitly describe customer-linked attribution.
+      const stored = readConsent();
+      return !!(currentConsent.analytics && currentConsent.attributionNotice && stored.analytics && stored.attributionNotice);
+    },
     openPreferences,
   };
 

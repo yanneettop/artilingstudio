@@ -48,6 +48,123 @@
     }
   };
 
+  // Opt-in internal attribution. Only categorical sources and public paths.
+  const ATTRIBUTION_KEY = 'artiling_lead_attribution_v1';
+  const TTL = 30 * 60 * 1000;
+  const LANDINGS = new Set([
+  "/",
+  "/bespoke-bathroom-basins/",
+  "/bespoke-porcelain-sinks/",
+  "/contact/",
+  "/large-format-tiling-london/",
+  "/microcement-alternative-london/",
+  "/porcelain-fabrication-london/",
+  "/projects/",
+  "/projects/arabescato-oak-basin/",
+  "/projects/backlit-marble-double-vanity/",
+  "/projects/beige-stone-floating-vanity/",
+  "/projects/calacatta-gold-bespoke-bathroom/",
+  "/projects/calacatta-gold-led-vanity/",
+  "/projects/calacatta-line-sink/",
+  "/projects/floating-mitred-porcelain-sink/",
+  "/projects/framed-mirror-double-vanity/",
+  "/projects/graphite-spa-bathroom/",
+  "/projects/mauve-stone-statement-bathroom/",
+  "/projects/onyx-feature-floating-sink/",
+  "/projects/onyx-frame-porcelain-vanity/",
+  "/projects/onyx-vein-floating-sink/",
+  "/projects/rose-onyx-porcelain-sinks-large-format-bathroom-tiling/",
+  "/projects/soft-stone-double-vanity/",
+  "/projects/statuario-linear-sink/",
+  "/projects/verde-marble-feature-bathroom/",
+  "/projects/walnut-double-vanity-suite/",
+  "/quote/",
+  "/services/",
+  "/studio/",
+  "/tile-style-library/",
+  "/trade/",
+  "/wet-rooms-bathroom-tiling/"
+]);
+  const SOURCES = new Set([
+  "Google",
+  "ChatGPT",
+  "Bing",
+  "Perplexity",
+  "Claude",
+  "Gemini",
+  "Copilot",
+  "DuckDuckGo",
+  "Instagram",
+  "Facebook",
+  "TikTok",
+  "Pinterest",
+  "Other referral",
+  "Unattributed"
+]);
+  const HOSTS = [
+    ['Gemini', ['gemini.google.com']], ['ChatGPT', ['chatgpt.com', 'chat.openai.com']],
+    ['Google', ['google.com', 'google.co.uk']], ['Bing', ['bing.com']],
+    ['Perplexity', ['perplexity.ai']], ['Claude', ['claude.ai']],
+    ['Copilot', ['copilot.microsoft.com']], ['DuckDuckGo', ['duckduckgo.com']],
+    ['Instagram', ['instagram.com']], ['Facebook', ['facebook.com', 'fb.com']],
+    ['TikTok', ['tiktok.com']], ['Pinterest', ['pinterest.com', 'pinterest.co.uk']],
+  ];
+  const UTM = new Map([
+    ['chatgpt', 'ChatGPT'], ['chatgpt.com', 'ChatGPT'], ['openai', 'ChatGPT'],
+    ['google', 'Google'], ['bing', 'Bing'], ['perplexity', 'Perplexity'],
+    ['perplexity.ai', 'Perplexity'], ['claude', 'Claude'], ['gemini', 'Gemini'],
+    ['copilot', 'Copilot'], ['duckduckgo', 'DuckDuckGo'], ['instagram', 'Instagram'],
+    ['facebook', 'Facebook'], ['tiktok', 'TikTok'], ['pinterest', 'Pinterest'],
+  ]);
+  const clearAttribution = () => {
+    try { window.sessionStorage.removeItem(ATTRIBUTION_KEY); } catch (_) {}
+  };
+  const referrerUrl = () => {
+    try { return document.referrer ? new URL(document.referrer) : null; }
+    catch (_) { return null; }
+  };
+  const labelHost = (host) =>
+    HOSTS.find(([, domains]) => domains.some(domain => host === domain || host.endsWith('.' + domain)))?.[0] || 'Other referral';
+  const syncAttribution = () => {
+    if (!window.ArtilingConsent?.hasLeadAttributionConsent?.()) {
+      clearAttribution();
+      return null;
+    }
+    try {
+      const now = Date.now();
+      const stored = JSON.parse(window.sessionStorage.getItem(ATTRIBUTION_KEY) || 'null');
+      const referrer = referrerUrl();
+      const stripWWW = (host) => host.replace(/^www\./, '');
+      const internal = !!referrer && stripWWW(referrer.hostname) === stripWWW(window.location.hostname);
+      const external = !!referrer && !internal;
+      const previous = stored && SOURCES.has(stored.source) &&
+        (!stored.landing || LANDINGS.has(stored.landing)) &&
+        Number.isFinite(stored.updatedAt) && now >= stored.updatedAt &&
+        now - stored.updatedAt <= TTL ? stored : null;
+      let entry = previous;
+      if (!entry || external) {
+        const utm = internal ? null : UTM.get(new URL(window.location.href).searchParams.get('utm_source')?.toLowerCase());
+        const pathname = window.location.pathname;
+        const canonical = pathname === '/' ? '/' : pathname.replace(/\/+$/, '') + '/';
+        entry = {
+          source: utm || (external ? labelHost(referrer.hostname) : 'Unattributed'),
+          landing: !internal && LANDINGS.has(canonical) ? canonical : '',
+        };
+      }
+      entry = { source: entry.source, landing: entry.landing, updatedAt: now };
+      window.sessionStorage.setItem(ATTRIBUTION_KEY, JSON.stringify(entry));
+      return { source: entry.source, landing: entry.landing };
+    } catch (_) {
+      clearAttribution();
+      return null;
+    }
+  };
+  document.addEventListener('artiling:consent-change', syncAttribution);
+  window.addEventListener('storage', () => {
+    if (!window.ArtilingConsent?.hasLeadAttributionConsent?.()) clearAttribution();
+  });
+  syncAttribution();
+
   const pagePath = () => window.location.pathname || '/';
 
   const targetPathFor = (href) => {
@@ -195,5 +312,6 @@
   window.ArtilingTracking = {
     fireEvent,
     contextKey: CONTEXT_KEY,
+    getLeadAttribution: syncAttribution,
   };
 })();

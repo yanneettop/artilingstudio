@@ -367,6 +367,13 @@
 
     const formData = new FormData(form);
     formData.delete('photos');
+    // The quote contact checkbox is not analytics consent.
+    const attribution = window.ArtilingTracking?.getLeadAttribution?.();
+    if (attribution) {
+      formData.set('attributionConsent', 'yes');
+      formData.set('attributionSource', attribution.source);
+      if (attribution.landing) formData.set('attributionLanding', attribution.landing);
+    }
 
     const turnstileToken = getTurnstileToken();
     if (!window.turnstile || !turnstileToken) {

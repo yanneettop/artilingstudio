@@ -73,6 +73,67 @@ class QuoteSubmissionError extends Error {
 
 const asString = (value) => (typeof value === 'string' ? value.trim() : '');
 
+// Only known labels and paths may be included in the internal email.
+const ATTRIBUTION_LANDINGS = new Set([
+  "/",
+  "/bespoke-bathroom-basins/",
+  "/bespoke-porcelain-sinks/",
+  "/contact/",
+  "/large-format-tiling-london/",
+  "/microcement-alternative-london/",
+  "/porcelain-fabrication-london/",
+  "/projects/",
+  "/projects/arabescato-oak-basin/",
+  "/projects/backlit-marble-double-vanity/",
+  "/projects/beige-stone-floating-vanity/",
+  "/projects/calacatta-gold-bespoke-bathroom/",
+  "/projects/calacatta-gold-led-vanity/",
+  "/projects/calacatta-line-sink/",
+  "/projects/floating-mitred-porcelain-sink/",
+  "/projects/framed-mirror-double-vanity/",
+  "/projects/graphite-spa-bathroom/",
+  "/projects/mauve-stone-statement-bathroom/",
+  "/projects/onyx-feature-floating-sink/",
+  "/projects/onyx-frame-porcelain-vanity/",
+  "/projects/onyx-vein-floating-sink/",
+  "/projects/rose-onyx-porcelain-sinks-large-format-bathroom-tiling/",
+  "/projects/soft-stone-double-vanity/",
+  "/projects/statuario-linear-sink/",
+  "/projects/verde-marble-feature-bathroom/",
+  "/projects/walnut-double-vanity-suite/",
+  "/quote/",
+  "/services/",
+  "/studio/",
+  "/tile-style-library/",
+  "/trade/",
+  "/wet-rooms-bathroom-tiling/"
+]);
+const ATTRIBUTION_SOURCES = new Set([
+  "Google",
+  "ChatGPT",
+  "Bing",
+  "Perplexity",
+  "Claude",
+  "Gemini",
+  "Copilot",
+  "DuckDuckGo",
+  "Instagram",
+  "Facebook",
+  "TikTok",
+  "Pinterest",
+  "Other referral",
+  "Unattributed"
+]);
+const collectAttribution = (formData) => {
+  if (formData.get('attributionConsent') !== 'yes') return null;
+  const source = formData.get('attributionSource');
+  const landing = formData.get('attributionLanding');
+  return {
+    source: ATTRIBUTION_SOURCES.has(source) ? source : 'Unattributed',
+    landing: ATTRIBUTION_LANDINGS.has(landing) ? landing : '',
+  };
+};
+
 const normalizeOrigin = (origin) => {
   const value = asString(origin);
   if (!value) return '';
@@ -258,7 +319,7 @@ const buildUploadLink = (baseUrl, key) => {
   return `${base}/${encodedKey}`;
 };
 
-const buildEmail = ({ fields, submissionId, uploads, publicBaseUrl }) => {
+const buildEmail = ({ fields, submissionId, uploads, publicBaseUrl, attribution }) => {
   const fieldLines = FIELD_LABELS.map(([name, label]) => {
     const value = fields[name] || '-';
     return `${label}: ${value}`;
@@ -278,6 +339,12 @@ const buildEmail = ({ fields, submissionId, uploads, publicBaseUrl }) => {
     '',
     `Submission ID: ${submissionId}`,
     '',
+    ...(attribution ? [
+      'Lead attribution (consented, browser-reported):',
+      'Source: ' + attribution.source,
+      'Landing page: ' + (attribution.landing || 'Not available'),
+      '',
+    ] : []),
     'Quote details:',
     ...fieldLines,
     '',
@@ -306,9 +373,15 @@ const buildEmail = ({ fields, submissionId, uploads, publicBaseUrl }) => {
     }).join('')
     : '<li>No photos uploaded.</li>';
 
+  const htmlAttribution = attribution
+    ? '<h2>Lead attribution (consented, browser-reported)</h2><p><strong>Source:</strong> ' +
+      escapeHtml(attribution.source) + '<br><strong>Landing page:</strong> ' +
+      escapeHtml(attribution.landing || 'Not available') + '</p>'
+    : '';
   const html = `
     <h1>New Quote Request - Artiling Studio</h1>
     <p><strong>Submission ID:</strong> ${escapeHtml(submissionId)}</p>
+    ${htmlAttribution}
     <h2>Quote details</h2>
     <table cellpadding="0" cellspacing="0" border="0">${htmlFields}</table>
     <h2>Uploads</h2>
@@ -318,7 +391,7 @@ const buildEmail = ({ fields, submissionId, uploads, publicBaseUrl }) => {
   return { text, html };
 };
 
-const sendEmail = async ({ env, fields, submissionId, uploads }) => {
+const sendEmail = async ({ env, fields, submissionId, uploads, attribution }) => {
   const fromEmail = asString(env.QUOTE_FROM_EMAIL);
   const toEmail = asString(env.QUOTE_TO_EMAIL);
   if (!env.RESEND_API_KEY || !fromEmail || !toEmail) {
@@ -333,6 +406,7 @@ const sendEmail = async ({ env, fields, submissionId, uploads }) => {
     submissionId,
     uploads,
     publicBaseUrl: asString(env.R2_PUBLIC_BASE_URL),
+    attribution,
   });
 
   const response = await fetch('https://api.resend.com/emails', {
@@ -455,6 +529,7 @@ export async function onRequestPost({ request, env }) {
       fields,
       submissionId,
       uploads,
+      attribution: collectAttribution(formData),
     });
 
     return jsonResponse({

@@ -82,6 +82,41 @@ test('quote API contract and error classification', async (t) => {
     assert.doesNotMatch(result.emailPayload.html, /<sample>/);
   });
 
+  await t.test('includes consented source and canonical landing in both email formats', async () => {
+    const form = makeForm();
+    form.set('attributionConsent', 'yes');
+    form.set('attributionSource', 'ChatGPT');
+    form.set('attributionLanding', '/projects/arabescato-oak-basin/');
+    const result = await submit({ form });
+    assert.equal(result.response.status, 200);
+    assert.ok(result.emailPayload.text.includes('Source: ChatGPT'));
+    assert.ok(result.emailPayload.text.includes('Landing page: /projects/arabescato-oak-basin/'));
+    assert.ok(result.emailPayload.html.includes('<strong>Source:</strong> ChatGPT'));
+  });
+
+  await t.test('ignores attribution without separate consent', async () => {
+    const form = makeForm();
+    form.set('attributionSource', 'Google');
+    form.set('attributionLanding', '/quote/');
+    const result = await submit({ form });
+    assert.equal(result.response.status, 200);
+    assert.doesNotMatch(result.emailPayload.text, /Lead attribution/);
+    assert.doesNotMatch(result.emailPayload.html, /Lead attribution/);
+  });
+
+  await t.test('does not accept raw referrers or unknown paths with query strings', async () => {
+    const form = makeForm();
+    form.set('attributionConsent', 'yes');
+    form.set('attributionSource', 'https://google.com/?private=secret');
+    form.set('attributionLanding', '/quote/?email=secret@example.com');
+    const result = await submit({ form });
+    assert.equal(result.response.status, 200);
+    assert.match(result.emailPayload.text, /Source: Unattributed/);
+    assert.match(result.emailPayload.text, /Landing page: Not available/);
+    assert.doesNotMatch(result.emailPayload.text, /secret/);
+    assert.doesNotMatch(result.emailPayload.html, /secret/);
+  });
+
   await t.test('accepts the legacy briefDescription field for cached clients', async () => {
     const result = await submit({ form: makeForm('briefDescription') });
 

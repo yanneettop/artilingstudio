@@ -189,6 +189,25 @@
   line-height: 1.8;
 }
 
+/* Optional extra detail in a project story. */
+.project-story__copy > h3 {
+  margin: 1.8rem 0 0;
+  color: #1b1917;
+  font-size: 1.2rem;
+  line-height: 1.4;
+  font-weight: 500;
+}
+
+.project-story__copy > h3 + p {
+  margin-top: 0.6rem;
+}
+
+.project-story__copy > p a {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 0.18em;
+}
+
 .project-story__media {
   margin: 0;
   aspect-ratio: 4 / 5;
