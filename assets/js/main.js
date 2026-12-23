@@ -303,7 +303,7 @@
         <article class="home-selected-project home-selected-project--${index === 0 ? 'featured' : 'support'}" data-reveal="card" data-reveal-delay="${index * 90}">
           <a class="home-selected-project__media" href="/projects/${escapeHtml(project.slug)}/" aria-label="View ${escapeHtml(project.title)} project">
             <img class="home-selected-project__image home-selected-project__image--primary" src="${withAssetVersion(selectedProjectImageFor(project))}" ${responsiveImageAttrs(selectedProjectImageFor(project))} alt="${escapeHtml(selectedProjectAltFor(project))}" loading="lazy" />
-            ${window.matchMedia('(min-width: 701px) and (hover: hover) and (pointer: fine)').matches ? `<img class="home-selected-project__image home-selected-project__image--hover" src="${withAssetVersion(selectedProjectHoverImageFor(project))}" ${responsiveImageAttrs(selectedProjectHoverImageFor(project))} alt="" loading="lazy" aria-hidden="true" />` : ''}
+            ${window.matchMedia('(min-width: 768px) and (hover: hover) and (pointer: fine)').matches ? `<img class="home-selected-project__image home-selected-project__image--hover" src="${withAssetVersion(selectedProjectHoverImageFor(project))}" ${responsiveImageAttrs(selectedProjectHoverImageFor(project))} alt="" loading="lazy" aria-hidden="true" />` : ''}
           </a>
           <div class="home-selected-project__info">
             <div class="home-selected-project__copy">
@@ -321,6 +321,144 @@
       completedProjectsRoot.innerHTML = selectedProjects
         .map((project, index) => renderSelectedProject(project, index))
         .join('');
+
+      const mobileCarousel = window.matchMedia('(max-width: 767px)');
+      const reducedCarouselMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+      const watchMedia = (query, callback) => {
+        if (query.addEventListener) query.addEventListener('change', callback);
+        else if (query.addListener) query.addListener(callback);
+      };
+
+      Array.from(completedProjectsRoot.querySelectorAll('.home-selected-project')).forEach((card, projectIndex) => {
+        const project = selectedProjects[projectIndex];
+        const media = card.querySelector('.home-selected-project__media');
+        const hoverImage = media.querySelector('.home-selected-project__image--hover');
+        if (hoverImage) {
+          const markHoverReady = () => card.classList.toggle('has-hover-image', hoverImage.complete && hoverImage.naturalWidth > 0);
+          hoverImage.addEventListener('load', markHoverReady);
+          hoverImage.addEventListener('error', markHoverReady);
+          markHoverReady();
+        }
+        const sources = [...new Set([selectedProjectImageFor(project), ...(project.galleryImages || []), ...(project.detailImages || [])].filter(Boolean))];
+        if (sources.length < 2) return;
+
+        const shell = document.createElement('div');
+        shell.className = 'home-project-carousel';
+        media.before(shell);
+        shell.append(media);
+
+        const controls = document.createElement('div');
+        controls.className = 'home-project-carousel__controls';
+        controls.innerHTML = '<span class="home-project-carousel__count" aria-hidden="true">1 / ' + sources.length + '</span><button type="button" class="home-project-carousel__pause" aria-label="Pause photo carousel" title="Pause slideshow">Ⅱ</button><button type="button" class="home-project-carousel__next" aria-label="Next project photo" title="Next photo">›</button>';
+        shell.append(controls);
+
+        const counter = controls.querySelector('.home-project-carousel__count');
+        const pauseButton = controls.querySelector('.home-project-carousel__pause');
+        const nextButton = controls.querySelector('.home-project-carousel__next');
+        let index = 0;
+        let visible = false;
+        let paused = false;
+        let timer = 0;
+        let generation = 0;
+        let currentLayer = null;
+        let prepared = null;
+
+        const mayPlay = () => mobileCarousel.matches && visible && !document.hidden && !reducedCarouselMotion.matches && !paused;
+        const updateControls = () => {
+          const stopped = paused || reducedCarouselMotion.matches;
+          pauseButton.hidden = reducedCarouselMotion.matches;
+          pauseButton.textContent = stopped ? '▶' : 'Ⅱ';
+          pauseButton.setAttribute('aria-label', stopped ? 'Play photo carousel' : 'Pause photo carousel');
+          pauseButton.title = stopped ? 'Play slideshow' : 'Pause slideshow';
+        };
+
+        const prepareImage = (nextIndex) => {
+          if (prepared?.index === nextIndex) return prepared.promise;
+          const src = sources[nextIndex];
+          const img = new Image();
+          img.className = 'home-selected-project__image home-selected-project__image--slide';
+          img.alt = '';
+          img.setAttribute('aria-hidden', 'true');
+          img.decoding = 'async';
+          const responsive = portfolio.imageFor(src);
+          if (responsive) {
+            img.sizes = '(max-width: 767px) 100vw, 50vw';
+            img.srcset = responsive.srcset;
+          }
+          const promise = new Promise((resolve) => {
+            const ready = () => {
+              if (!img.naturalWidth) return resolve(null);
+              if (img.decode) img.decode().then(() => resolve(img), () => resolve(img.naturalWidth ? img : null));
+              else resolve(img);
+            };
+            img.onload = ready;
+            img.onerror = () => resolve(null);
+            img.src = withAssetVersion(src);
+            if (img.complete && img.naturalWidth) ready();
+          });
+          prepared = { index: nextIndex, promise };
+          return promise;
+        };
+
+        const stop = () => {
+          window.clearTimeout(timer);
+          timer = 0;
+          generation++;
+        };
+
+        const schedule = () => {
+          stop();
+          if (!mayPlay()) return;
+          const nextIndex = (index + 1) % sources.length;
+          prepareImage(nextIndex);
+          const turn = generation;
+          timer = window.setTimeout(() => advance(false, turn), 3000);
+        };
+
+        const advance = async (manual, turn) => {
+          if (manual) { stop(); turn = generation; }
+          if (!mobileCarousel.matches || (!manual && !mayPlay()) || turn !== generation) return;
+          let image = null;
+          let nextIndex = index;
+          // Skip unavailable photos without fading out the current one.
+          for (let attempt = 0; attempt < sources.length - 1; attempt++) {
+            nextIndex = (nextIndex + 1) % sources.length;
+            image = await prepareImage(nextIndex);
+            if (turn !== generation || !mobileCarousel.matches || (!manual && !mayPlay())) return;
+            if (image) break;
+          }
+          if (image) {
+            const previous = currentLayer;
+            media.append(image);
+            currentLayer = image;
+            index = nextIndex;
+            prepared = null;
+            counter.textContent = (index + 1) + ' / ' + sources.length;
+            requestAnimationFrame(() => requestAnimationFrame(() => image.classList.add('is-active')));
+            if (previous) window.setTimeout(() => previous.remove(), 500);
+          }
+          schedule();
+        };
+
+        nextButton.addEventListener('click', () => advance(true));
+        pauseButton.addEventListener('click', () => {
+          paused = !paused;
+          updateControls();
+          schedule();
+        });
+        watchMedia(mobileCarousel, schedule);
+        watchMedia(reducedCarouselMotion, () => { updateControls(); schedule(); });
+        document.addEventListener('visibilitychange', schedule);
+        updateControls();
+
+        if ('IntersectionObserver' in window) {
+          const observer = new IntersectionObserver((entries) => {
+            visible = entries.some((entry) => entry.isIntersecting && entry.intersectionRatio >= 0.25);
+            schedule();
+          }, { threshold: [0, 0.25] });
+          observer.observe(media);
+        }
+      });
     }
 
     portfolioSequenceRoot.innerHTML = `
@@ -610,25 +748,36 @@
     revealAll();
   } else {
     document.documentElement.classList.add('js-reveal');
+    // Only reveal everything if observer startup fails. A healthy observer
+    // delivers an initial batch even for elements outside the viewport.
+    // Leaving the watchdog running would reveal the entire page after 3s.
     const failsafeTimer = window.setTimeout(revealAll, 3000);
 
     if (!('IntersectionObserver' in window)) {
       window.clearTimeout(failsafeTimer);
       revealAll();
     } else {
-      const io = new IntersectionObserver(
-        (entries) => {
-          entries.forEach((entry) => {
-            if (!entry.isIntersecting) return;
-            const el = entry.target;
-            const delay = parseInt(el.dataset.revealDelay || '0', 10);
-            setTimeout(() => el.classList.add('is-inview'), delay);
-            io.unobserve(el);
-          });
-        },
-        { threshold: 0.12, rootMargin: '0px 0px -40px 0px' }
-      );
-      revealTargets.forEach((el) => io.observe(el));
+      let io;
+      try {
+        io = new IntersectionObserver(
+          (entries) => {
+            window.clearTimeout(failsafeTimer);
+            entries.forEach((entry) => {
+              if (!entry.isIntersecting) return;
+              const el = entry.target;
+              const delay = parseInt(el.dataset.revealDelay || '0', 10);
+              setTimeout(() => el.classList.add('is-inview'), delay);
+              io.unobserve(el);
+            });
+          },
+          { threshold: 0, rootMargin: '0px 0px -40px 0px' }
+        );
+        revealTargets.forEach((el) => io.observe(el));
+      } catch {
+        window.clearTimeout(failsafeTimer);
+        io?.disconnect();
+        revealAll();
+      }
     }
   }
 
